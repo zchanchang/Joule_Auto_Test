@@ -212,11 +212,11 @@ class ActionExecutor:
         print(f"  ✅ 聊天視窗已就緒")
 
     def _get_message_count(self) -> int:
-        """取得目前對話中 Joule 回覆的數量（用 dasBotReplyGroup 偵測）"""
+        """取得目前對話中 Joule 回覆的訊息數量"""
         try:
             count = self.driver.execute_script(
                 """
-                return document.querySelectorAll('.dasBotReplyGroup').length;
+                return document.querySelectorAll('.mainAppMessageContainer.bot').length;
                 """
             )
             return count or 0
@@ -261,6 +261,7 @@ class ActionExecutor:
         wait_after = prompt_config.get("wait_after_submit", 10)
         max_wait = prompt_config.get("max_wait_for_response", 60)
         screenshot_element_id = prompt_config.get("screenshot_element_id")
+        wait_after_response = prompt_config.get("wait_after_response", 10)
 
         # 1. 定位輸入框
         locator = {"element_id": input_id, "name": "Prompt 輸入"}
@@ -319,9 +320,13 @@ class ActionExecutor:
                 submit_locator = {"element_id": submit_id, "name": "送出按鈕"}
                 submit_element = self._find_element(submit_locator)
                 self.driver.execute_script("arguments[0].click();", submit_element)
-                print(f"    🖱️ 點擊送出按鈕")
+            print(f"    🖱️ 點擊送出按鈕")
 
-        # 6. 等待 Joule 回覆
+        # 6. 送出後立刻清空輸入框，避免殘留文字重複送出
+        time.sleep(0.5)
+        self._clear_input(input_element)
+
+        # 7. 等待 Joule 回覆
         print(f"    ⏳ 等待 Joule 回覆（最少 {wait_after} 秒，最多 {max_wait} 秒）...")
 
         # 先等最低秒數
@@ -337,8 +342,9 @@ class ActionExecutor:
             if msg_count_after > msg_count_before:
                 print(f"    ✅ Joule 已回覆（訊息數：{msg_count_before} → {msg_count_after}）")
                 replied = True
-                # 再等 2 秒確保渲染完成
-                time.sleep(2)
+                # 等待指定秒數確保渲染完成
+                print(f"    ⏳ 等待 {wait_after_response} 秒確保渲染完成...")
+                time.sleep(wait_after_response)
                 break
             time.sleep(poll_interval)
             elapsed += poll_interval
