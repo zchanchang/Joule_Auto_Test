@@ -1,8 +1,7 @@
 # 輸出目錄不進 git
 output/
 
-# 設定檔含有敏感資訊，不進 git
-config/*.yaml
-config/*_example.yaml
+# 機密設定檔不進 git（actions.yaml 和 example 可以追蹤）
+config/secrets.yaml
 __pycache__/
 .DS_Store

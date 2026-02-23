@@ -1,0 +1,103 @@
+# Joule Auto Test 網頁動作設定檔
+# 所有的網頁操作都在這裡定義，修改此檔即可調整自動化流程
+
+# ============================================================
+# 瀏覽器設定
+# ============================================================
+browser:
+  headless: false                    # true = 無頭模式（不開啟瀏覽器視窗）
+  ssl_ignore: true                   # 跳過 SSL 憑證不信任的問題
+  window_size: "max"                 # "max" = 視窗最大化，或使用 [1920, 1080] 指定大小
+  implicit_wait: 10                  # 隱式等待秒數
+
+# ============================================================
+# 登入頁面 URL
+# ============================================================
+login:
+  url: "${LOGIN_URL}"
+
+# ============================================================
+# 動作序列
+
+# 依照順序執行，每個動作可設定：
+#   - name: 動作名稱（顯示用）
+#   - element_id / css_selector / xpath: 元素定位方式（三擇一）
+#   - action: 動作類型（input / click / switch_to_iframe / switch_to_default / wait_visible / wait）
+#   - value: 輸入值（僅 input 動作需要）
+#   - wait_after: 動作執行後等待秒數
+#   - clear_first: 輸入前是否先清空（預設 true）
+#   - timeout: 等待元素出現的超時秒數（僅 wait_visible 使用）
+#
+# value 支援環境變數: "${ENV_VAR}" 會替換為環境變數值
+# ============================================================
+actions:
+  # ---- 主頁面登入 ----
+  - name: "輸入帳號"
+    element_id: "USERNAME_FIELD-inner"
+    action: "input"
+    value: "${MAIN_USERNAME}"
+    wait_after: 1
+
+  - name: "輸入密碼"
+    element_id: "PASSWORD_FIELD-inner"
+    action: "input"
+    value: "${MAIN_PASSWORD}"
+    wait_after: 1
+
+  - name: "點擊登入按鈕"
+    element_id: "LOGIN_LINK"
+    action: "click"
+    wait_after: 5
+
+  # ---- 開啟 Joule ----
+  - name: "點擊 Joule 按鈕"
+    element_id: "sap.das.webclientplugin.s4.shellitem"
+    action: "click"
+    wait_after: 3
+
+  # ---- 切換到 Joule iframe ----
+  - name: "切換到 Joule iframe"
+    element_id: "cai-webclient-iframe"
+    action: "switch_to_iframe"
+    wait_after: 3
+
+  # ---- iframe 內的 Joule 登入 ----
+  - name: "Joule iframe 內輸入帳號"
+    element_id: "j_username"
+    action: "input"
+    value: "${JOULE_USERNAME}"
+    wait_after: 1
+
+  - name: "Joule iframe 內輸入密碼"
+    element_id: "j_password"
+    action: "input"
+    value: "${JOULE_PASSWORD}"
+    wait_after: 1
+
+  - name: "Joule iframe 內點擊登入"
+    element_id: "logOnFormSubmit"
+    action: "click"
+    wait_after: 5
+
+  # ---- 開啟新對話 ----
+  - name: "點擊左上角選單按鈕"
+    element_id: "headerConversationMenuButton"
+    action: "click"
+    wait_after: 2
+
+  - name: "點擊 New Conversation"
+    css_selector: "ui5-icon[name='add'].dasSideIcon"
+    action: "click"
+    wait_after: 5
+
+# ============================================================
+# Prompt 互動設定
+# ============================================================
+prompt_interaction:
+  input_element_id: "footerTextArea"       # ui5-textarea 外層元素 ID（shadow DOM 內部用 JS 處理）
+  submit_action: "click"                   # 送出方式: enter_key 或 click
+  submit_element_id: "footerSubmitButton"  # 送出按鈕 ID
+  wait_after_submit: 10                    # 每次 prompt 送出後最少等待秒數
+  max_wait_for_response: 60                # 最多等待 Joule 回覆的秒數（輪詢偵測）
+  wait_after_response: 3                  # 偵測到回覆後、截圖前的等待秒數（確保渲染完成）
+  screenshot_element_id: null              # null = 整頁截圖；填入 ID = 截取特定元素
