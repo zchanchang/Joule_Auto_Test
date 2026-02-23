@@ -2,6 +2,11 @@
 # 所有的網頁操作都在這裡定義，修改此檔即可調整自動化流程
 
 # ============================================================
+# 功能開關
+# ============================================================
+joule_iframe_login: true              # true = 需要 iframe 內二次登入；false = 跳過
+
+# ============================================================
 # 瀏覽器設定
 # ============================================================
 browser:
@@ -61,23 +66,26 @@ actions:
     action: "switch_to_iframe"
     wait_after: 3
 
-  # ---- iframe 內的 Joule 登入 ----
+  # ---- iframe 內的 Joule 登入（可透過 joule_iframe_login 開關控制）----
   - name: "Joule iframe 內輸入帳號"
     element_id: "j_username"
     action: "input"
     value: "${JOULE_USERNAME}"
     wait_after: 1
+    group: "joule_iframe_login"
 
   - name: "Joule iframe 內輸入密碼"
     element_id: "j_password"
     action: "input"
     value: "${JOULE_PASSWORD}"
     wait_after: 1
+    group: "joule_iframe_login"
 
   - name: "Joule iframe 內點擊登入"
     element_id: "logOnFormSubmit"
     action: "click"
     wait_after: 5
+    group: "joule_iframe_login"
 
   # ---- 開啟新對話 ----
   - name: "點擊左上角選單按鈕"
@@ -98,6 +106,6 @@ prompt_interaction:
   submit_action: "click"                   # 送出方式: enter_key 或 click
   submit_element_id: "footerSubmitButton"  # 送出按鈕 ID
   wait_after_submit: 10                    # 每次 prompt 送出後最少等待秒數
-  max_wait_for_response: 60                # 最多等待 Joule 回覆的秒數（輪詢偵測）
+  max_wait_for_response: 30                # 最多等待 Joule 回覆的秒數（輪詢偵測）
   wait_after_response: 3                  # 偵測到回覆後、截圖前的等待秒數（確保渲染完成）
   screenshot_element_id: null              # null = 整頁截圖；填入 ID = 截取特定元素

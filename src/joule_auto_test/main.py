@@ -103,8 +103,16 @@ def main() -> None:
         driver.get(login_url)
         time.sleep(3)
 
-        # 5. 執行預設動作序列（登入 → 開 Joule → iframe 內登入 → 等待聊天視窗）
-        executor.execute_sequence(config["actions"])
+        # 5. 根據開關過濾動作序列
+        actions = config["actions"]
+        if not config.get("joule_iframe_login", True):
+            skipped = [a for a in actions if a.get("group") == "joule_iframe_login"]
+            if skipped:
+                print(f"\n⏭️  跳過 Joule iframe 登入（共 {len(skipped)} 個動作）")
+            actions = [a for a in actions if a.get("group") != "joule_iframe_login"]
+
+        # 6. 執行動作序列（登入 → 開 Joule → iframe 內登入 → 開啟新對話）
+        executor.execute_sequence(actions)
 
         # 6. 等待聊天視窗就緒
         print(f"\n🔍 確認 Joule 聊天視窗就緒...")
