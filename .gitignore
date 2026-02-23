@@ -1,0 +1,8 @@
+# 輸出目錄不進 git
+output/
+
+# 設定檔含有敏感資訊，不進 git
+config/*.yaml
+!config/*_example.yaml
+__pycache__/
+.DS_Store
