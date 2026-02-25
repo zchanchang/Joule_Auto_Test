@@ -183,6 +183,41 @@ class ActionExecutor:
             return action["xpath"]
         raise ValueError(f"動作缺少定位值")
 
+    def get_select_options(self, element_id: str) -> list[tuple[str, str]]:
+        """
+        讀取 <select> 元素的所有選項
+
+        Args:
+            element_id: select 元素的 ID
+
+        Returns:
+            [(value, text), ...] 的清單，跳過空值選項
+        """
+        locator = {"element_id": element_id, "name": "語言下拉選單"}
+        select_element = self._find_element(locator)
+        options = select_element.find_elements(By.TAG_NAME, "option")
+        return [
+            (opt.get_attribute("value"), opt.text)
+            for opt in options
+            if opt.get_attribute("value")  # 跳過空 value
+        ]
+
+    def select_option(self, element_id: str, value: str) -> None:
+        """
+        在 <select> 元素中選取指定 value 的選項
+
+        Args:
+            element_id: select 元素的 ID
+            value: 要選取的 option value
+        """
+        from selenium.webdriver.support.ui import Select as SeleniumSelect
+
+        locator = {"element_id": element_id, "name": "語言下拉選單"}
+        select_element = self._find_element(locator)
+        sel = SeleniumSelect(select_element)
+        sel.select_by_value(value)
+        print(f"    ✅ 已選擇: {value}")
+
     def execute_sequence(self, actions: list[dict]) -> None:
         """
         依序執行一連串動作
@@ -222,6 +257,54 @@ class ActionExecutor:
             return count or 0
         except Exception:
             return 0
+
+    def _get_last_bot_message_html(self) -> str:
+        """取得最後一則 bot 訊息的 innerHTML，用來比對內容是否仍在變化"""
+        try:
+            html = self.driver.execute_script(
+                """
+                const msgs = document.querySelectorAll('.mainAppMessageContainer.bot');
+                if (msgs.length === 0) return '';
+                return msgs[msgs.length - 1].innerHTML;
+                """
+            )
+            return html or ""
+        except Exception:
+            return ""
+
+    def _wait_for_response_stable(
+        self,
+        stability_interval: float = 2,
+        stability_count: int = 2,
+        max_wait: float = 60,
+    ) -> None:
+        """
+        等待最後一則 bot 訊息的內容穩定（不再變化）
+
+        Args:
+            stability_interval: 每次比對間隔秒數
+            stability_count: 連續幾次相同才算穩定
+            max_wait: 最大等待秒數
+        """
+        elapsed = 0.0
+        prev_html = self._get_last_bot_message_html()
+        stable_hits = 0
+
+        while elapsed < max_wait:
+            time.sleep(stability_interval)
+            elapsed += stability_interval
+            current_html = self._get_last_bot_message_html()
+
+            if current_html == prev_html and current_html != "":
+                stable_hits += 1
+                if stable_hits >= stability_count:
+                    print(f"    ✅ 回覆內容已穩定（連續 {stability_count} 次未變化）")
+                    return
+            else:
+                stable_hits = 0
+                prev_html = current_html
+
+        print(f"    ⚠️  等待 {max_wait} 秒後內容仍在變化，繼續截圖")
 
     def _clear_input(self, input_element) -> None:
         """清空輸入框（透過 JS 穿透 shadow DOM）"""
@@ -342,9 +425,17 @@ class ActionExecutor:
             if msg_count_after > msg_count_before:
                 print(f"    ✅ Joule 已回覆（訊息數：{msg_count_before} → {msg_count_after}）")
                 replied = True
-                # 等待指定秒數確保渲染完成
-                print(f"    ⏳ 等待 {wait_after_response} 秒確保渲染完成...")
-                time.sleep(wait_after_response)
+                # 等待回覆內容穩定（不再變化）才截圖
+                print(f"    ⏳ 等待回覆內容穩定...")
+                self._wait_for_response_stable(
+                    stability_interval=2,
+                    stability_count=2,
+                    max_wait=max_wait - elapsed,
+                )
+                # 額外等待確保渲染（動畫等）
+                if wait_after_response > 0:
+                    print(f"    ⏳ 額外等待 {wait_after_response} 秒確保渲染完成...")
+                    time.sleep(wait_after_response)
                 break
             time.sleep(poll_interval)
             elapsed += poll_interval

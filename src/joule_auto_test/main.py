@@ -3,8 +3,25 @@
 import argparse
 import sys
 import time
+import threading
 from datetime import datetime
 from pathlib import Path
+
+
+def _input_with_timeout(prompt: str, timeout: float, default: str) -> str:
+    """帶逾時的 input()，逾時後回傳 default"""
+    result = [default]
+
+    def _read():
+        try:
+            result[0] = input(prompt)
+        except EOFError:
+            pass
+
+    t = threading.Thread(target=_read, daemon=True)
+    t.start()
+    t.join(timeout)
+    return result[0]
 
 from .actions import ActionExecutor
 from .config_loader import load_config
@@ -102,6 +119,34 @@ def main() -> None:
         print(f"\n🔗 開啟登入頁面: {login_url}")
         driver.get(login_url)
         time.sleep(3)
+
+        # 4.5 語言選擇
+        language_select_id = config.get("login", {}).get(
+            "language_select_id", "LANGUAGE_SELECT"
+        )
+        try:
+            options = executor.get_select_options(language_select_id)
+            if options:
+                print(f"\n🌐 偵測到語言選單，可用語言：")
+                value_map: dict[str, str] = {}
+                for idx, (val, text) in enumerate(options, 1):
+                    print(f"  {idx}. {text}")
+                    value_map[str(idx)] = val
+                    value_map[val] = val  # 也接受直接輸入語言代碼
+
+                default_lang = "EN"
+                choice = _input_with_timeout(
+                    f"\n請選擇語言（輸入編號或代碼，10 秒後預設 {default_lang}）: ",
+                    timeout=10,
+                    default=default_lang,
+                )
+
+                selected = value_map.get(choice.strip().upper(), default_lang)
+                print(f"\n🌐 選擇語言: {selected}")
+                executor.select_option(language_select_id, selected)
+                time.sleep(1)
+        except Exception as e:
+            print(f"\n⚠️  語言選單處理失敗（{e}），繼續執行...")
 
         # 5. 根據開關過濾動作序列
         actions = config["actions"]
