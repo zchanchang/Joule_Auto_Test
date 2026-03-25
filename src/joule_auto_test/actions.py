@@ -126,14 +126,26 @@ class ActionExecutor:
     def _action_click(self, action: dict) -> None:
         """點擊指定元素"""
         element = self._find_element(action)
-        # 確保元素可點擊
-        self.wait.until(
-            EC.element_to_be_clickable(
-                (self._get_by(action), self._get_locator_value(action))
+        
+        # 若設定強制 JS 點擊，直接按下去並返回
+        if action.get("js_click", False):
+            self.driver.execute_script("arguments[0].click();", element)
+            print("    ✅ 已使用 JS 強制點擊")
+            return
+
+        # 一般點擊：確保元素可點擊
+        try:
+            self.wait.until(
+                EC.element_to_be_clickable(
+                    (self._get_by(action), self._get_locator_value(action))
+                )
             )
-        )
-        element.click()
-        print(f"    ✅ 已點擊")
+            element.click()
+            print("    ✅ 已點擊")
+        except TimeoutException:
+            print("    ⚠️  等待元素可點擊超時，嘗試安全降級為 JS 點擊...")
+            self.driver.execute_script("arguments[0].click();", element)
+            print("    ✅ 已使用 JS 強制點擊")
 
     def _action_switch_to_iframe(self, action: dict) -> None:
         """切換到指定的 iframe"""

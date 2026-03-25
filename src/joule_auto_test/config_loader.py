@@ -91,12 +91,23 @@ def _validate_config(config: dict) -> None:
         if section not in config:
             raise ValueError(f"設定檔缺少必要區段: {section}")
 
-    # 驗證每個動作的必要欄位
-    for i, action in enumerate(config["actions"]):
-        if "name" not in action:
-            raise ValueError(f"動作 #{i+1} 缺少 'name' 欄位")
-        if "action" not in action:
-            raise ValueError(f"動作 '{action.get('name', i+1)}' 缺少 'action' 欄位")
+    # 驗證每個環境的動作的必要欄位
+    actions_dict = config["actions"]
+    if isinstance(actions_dict, dict):
+        for env_name, env_actions in actions_dict.items():
+            if not isinstance(env_actions, list):
+                continue
+            for i, action in enumerate(env_actions):
+                if "name" not in action:
+                    raise ValueError(f"環境 {env_name} 動作 #{i+1} 缺少 'name' 欄位")
+                if "action" not in action:
+                    raise ValueError(f"環境 {env_name} 動作 '{action.get('name', i+1)}' 缺少 'action' 欄位")
+    else:
+        for i, action in enumerate(actions_dict):
+            if "name" not in action:
+                raise ValueError(f"動作 #{i+1} 缺少 'name' 欄位")
+            if "action" not in action:
+                raise ValueError(f"動作 '{action.get('name', i+1)}' 缺少 'action' 欄位")
 
     # 驗證 prompt_interaction
     pi = config["prompt_interaction"]

@@ -121,39 +121,54 @@ def main() -> None:
         time.sleep(3)
 
         # 4.5 語言選擇
-        language_select_id = config.get("login", {}).get(
-            "language_select_id", "LANGUAGE_SELECT"
-        )
-        try:
-            options = executor.get_select_options(language_select_id)
-            if options:
-                print(f"\n🌐 偵測到語言選單，可用語言：")
-                value_map: dict[str, str] = {}
-                for idx, (val, text) in enumerate(options, 1):
-                    print(f"  {idx}. {text}")
-                    value_map[str(idx)] = val
-                    value_map[val] = val  # 也接受直接輸入語言代碼
+        if config.get("erp_login", True):
+            language_select_id = config.get("login", {}).get(
+                "language_select_id", "LANGUAGE_SELECT"
+            )
+            try:
+                options = executor.get_select_options(language_select_id)
+                if options:
+                    print(f"\n🌐 偵測到語言選單，可用語言：")
+                    value_map: dict[str, str] = {}
+                    for idx, (val, text) in enumerate(options, 1):
+                        print(f"  {idx}. {text}")
+                        value_map[str(idx)] = val
+                        value_map[val] = val  # 也接受直接輸入語言代碼
 
-                default_lang = "EN"
-                choice = _input_with_timeout(
-                    f"\n請選擇語言（輸入編號或代碼，10 秒後預設 {default_lang}）: ",
-                    timeout=10,
-                    default=default_lang,
-                )
+                    default_lang = "EN"
+                    choice = _input_with_timeout(
+                        f"\n請選擇語言（輸入編號或代碼，10 秒後預設 {default_lang}）: ",
+                        timeout=10,
+                        default=default_lang,
+                    )
 
-                selected = value_map.get(choice.strip().upper(), default_lang)
-                print(f"\n🌐 選擇語言: {selected}")
-                executor.select_option(language_select_id, selected)
-                time.sleep(1)
-        except Exception as e:
-            print(f"\n⚠️  語言選單處理失敗（{e}），繼續執行...")
+                    selected = value_map.get(choice.strip().upper(), default_lang)
+                    print(f"\n🌐 選擇語言: {selected}")
+                    executor.select_option(language_select_id, selected)
+                    time.sleep(1)
+            except Exception as e:
+                print(f"\n⚠️  語言選單處理失敗（{e}），繼續執行...")
 
         # 5. 根據開關過濾動作序列
-        actions = config["actions"]
+        target_env = config.get("target_env", "PCE")
+        actions_data = config.get("actions", [])
+        if isinstance(actions_data, dict):
+            actions = actions_data.get(target_env, [])
+            if not actions:
+                print(f"\n⚠️  找不到環境 '{target_env}' 的動作序列設定！")
+        else:
+            actions = actions_data
+        if not config.get("erp_login", True):
+            skipped_erp = [a for a in actions if a.get("group") == "erp_login"]
+            if skipped_erp:
+                print(f"\n⏭️  跳過自動主頁面登入（共 {len(skipped_erp)} 個動作）")
+                input("\n⏸️  已跳過自動登入。請確認瀏覽器畫面已完全進入 ERP 首頁，確認無誤後請在終端機按 [Enter] 繼續...")
+            actions = [a for a in actions if a.get("group") != "erp_login"]
+
         if not config.get("joule_iframe_login", True):
-            skipped = [a for a in actions if a.get("group") == "joule_iframe_login"]
-            if skipped:
-                print(f"\n⏭️  跳過 Joule iframe 登入（共 {len(skipped)} 個動作）")
+            skipped_joule = [a for a in actions if a.get("group") == "joule_iframe_login"]
+            if skipped_joule:
+                print(f"\n⏭️  跳過 Joule iframe 登入（共 {len(skipped_joule)} 個動作）")
             actions = [a for a in actions if a.get("group") != "joule_iframe_login"]
 
         # 6. 執行動作序列（登入 → 開 Joule → iframe 內登入 → 開啟新對話）
